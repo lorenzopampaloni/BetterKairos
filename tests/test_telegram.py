@@ -103,3 +103,7 @@ def test_network_error_hides_token():
         telegram.send_message("SECRET123:abc", "42", "ciao", DownSession())
     assert "SECRET123" not in str(error.value)
     assert error.value.__suppress_context__
+
+
+def test_link_marks_visits_from_telegram():
+    assert telegram.telegram_link("https://x.github.io/y/") == "https://x.github.io/y/?ref=telegram"

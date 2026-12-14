@@ -15,6 +15,11 @@ WEEKDAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
 TITLE = "Aule libere al Morgagni"
 
 
+def telegram_link(page_url: str) -> str:
+    """Link alla pagina marcato, così nelle statistiche si vede chi arriva da Telegram."""
+    return f"{page_url}?ref=telegram"
+
+
 def should_send(today: date) -> bool:
     """Niente messaggio la domenica."""
     return today.weekday() != 6
@@ -92,7 +97,7 @@ def main() -> int:
         return 1
     config = json.loads(Path("config.json").read_text(encoding="utf-8"))
     dataset = json.loads(Path("data/morgagni.json").read_text(encoding="utf-8"))
-    text = format_message(dataset, today.isoformat(), config["page_url"])
+    text = format_message(dataset, today.isoformat(), telegram_link(config["page_url"]))
     send_message(token, chat_id, text, requests.Session())
     print("Messaggio inviato.")
     return 0
