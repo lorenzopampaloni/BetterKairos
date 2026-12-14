@@ -1,4 +1,5 @@
 name: daily
+# Aule libere al Morgagni: scarica da Kairos, pubblica la pagina, manda il messaggio Telegram.
 
 on:
   schedule:
