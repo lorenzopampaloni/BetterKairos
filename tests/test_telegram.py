@@ -1,6 +1,7 @@
 from datetime import date
 
 import pytest
+import requests
 
 from betterkairos import telegram
 from betterkairos.build import build_dataset
@@ -69,15 +70,17 @@ class FakeSession:
 
     def post(self, url, json=None, timeout=None):
         self.sent = (url, json)
-        session = self
+        response = requests.Response()
+        response.status_code = self.status
+        response.url = url
+        response.reason = "Unauthorized" if self.status == 401 else "OK"
+        response._content = b'{"ok": false, "description": "Unauthorized"}'
+        return response
 
-        class R:
-            status_code = session.status
 
-            def raise_for_status(self):
-                if self.status_code >= 400:
-                    raise RuntimeError("telegram error")
-        return R()
+class DownSession:
+    def post(self, url, json=None, timeout=None):
+        raise requests.ConnectionError(f"Max retries exceeded with url: {url}")
 
 
 def test_send_message_posts_plain_text():
@@ -87,6 +90,16 @@ def test_send_message_posts_plain_text():
                       {"chat_id": "42", "text": "ciao", "disable_web_page_preview": True})
 
 
-def test_send_message_raises_on_error():
-    with pytest.raises(Exception):
-        telegram.send_message("TOK", "42", "ciao", FakeSession(401))
+def test_send_message_error_hides_token():
+    with pytest.raises(telegram.TelegramError) as error:
+        telegram.send_message("SECRET123:abc", "42", "ciao", FakeSession(401))
+    assert "SECRET123" not in str(error.value)
+    assert "401" in str(error.value)
+    assert error.value.__suppress_context__
+
+
+def test_network_error_hides_token():
+    with pytest.raises(telegram.TelegramError) as error:
+        telegram.send_message("SECRET123:abc", "42", "ciao", DownSession())
+    assert "SECRET123" not in str(error.value)
+    assert error.value.__suppress_context__

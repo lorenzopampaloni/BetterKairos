@@ -1,3 +1,14 @@
-requests
-tzdata
-pytest
+# Versioni fissate: GitHub installa sempre esattamente queste, mai "l'ultima uscita".
+# Per aggiornarle: cambia i numeri, prova in locale con pytest, poi carica.
+requests==2.34.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+urllib3==2.8.0
+tzdata==2026.6
+pytest==9.2.0
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
+colorama==0.4.6; sys_platform == "win32"

@@ -58,13 +58,27 @@ def format_message(dataset: dict, day: str, page_url: str, limit: int = 4000) ->
     return text
 
 
+class TelegramError(Exception):
+    """Invio fallito. Il messaggio non contiene mai il token."""
+
+
 def send_message(token: str, chat_id: str, text: str, session: requests.Session) -> None:
-    response = session.post(
-        f"https://api.telegram.org/bot{token}/sendMessage",
-        json={"chat_id": chat_id, "text": text, "disable_web_page_preview": True},
-        timeout=30,
-    )
-    response.raise_for_status()
+    # L'indirizzo contiene il token: gli errori di requests lo riportano, quindi
+    # non li lasciamo uscire (né come messaggio né come causa nel traceback).
+    try:
+        response = session.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": chat_id, "text": text, "disable_web_page_preview": True},
+            timeout=30,
+        )
+    except requests.RequestException as error:
+        raise TelegramError(f"Telegram non raggiungibile ({type(error).__name__})") from None
+    if response.status_code >= 400:
+        try:
+            description = response.json().get("description", "")
+        except ValueError:
+            description = ""
+        raise TelegramError(f"Telegram ha risposto {response.status_code}: {description}") from None
 
 
 def main() -> int:
