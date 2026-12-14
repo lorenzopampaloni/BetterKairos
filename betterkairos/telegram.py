@@ -1,0 +1,88 @@
+"""Manda su Telegram le aule libere di oggi.
+
+Uso: python -m betterkairos.telegram  (con TELEGRAM_TOKEN e TELEGRAM_CHAT_ID nell'ambiente)
+"""
+import json
+import os
+import sys
+from datetime import date, datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+
+WEEKDAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
+TITLE = "Aule libere al Morgagni"
+
+
+def should_send(today: date) -> bool:
+    """Niente messaggio la domenica."""
+    return today.weekday() != 6
+
+
+def _render(day: date, floors: list[dict], shown: dict[str, int], link: str) -> str:
+    parts = [f"{TITLE} — {WEEKDAYS[day.weekday()]} {day:%d/%m}"]
+    for floor in floors:
+        if not floor["available"]:
+            parts.append(f"{floor['name']}: dati non disponibili")
+            continue
+        rooms = [r for r in floor["rooms"] if r["free"]]
+        if not rooms:
+            parts.append(f"{floor['name']}: nessuna aula libera")
+            continue
+        n = shown[floor["code"]]
+        lines = [floor["name"]]
+        for room in rooms[:n]:
+            windows = ", ".join(f"{s}–{e}" for s, e in room["free"])
+            lines.append(f"• {room['name']} ({room['seats']} posti): {windows}")
+        if n < len(rooms):
+            lines.append(f"• … e altre {len(rooms) - n}")
+        parts.append("\n".join(lines))
+    parts.append(link)
+    return "\n\n".join(parts) + "\n"
+
+
+def format_message(dataset: dict, day: str, page_url: str, limit: int = 4000) -> str:
+    link = f"Tutta la settimana: {page_url}"
+    entry = next((d for d in dataset["days"] if d["date"] == day), None)
+    if entry is None:
+        return f"{TITLE} — dati di oggi non disponibili.\n\n{link}\n"
+    floors = entry["floors"]
+    shown = {f["code"]: sum(1 for r in f["rooms"] if r["free"]) for f in floors}
+    text = _render(date.fromisoformat(day), floors, shown, link)
+    # Troppo lungo: togli le aule meno libere dal piano che ne mostra di più.
+    while len(text) > limit and any(shown.values()):
+        biggest = max(shown, key=shown.get)
+        shown[biggest] -= 1
+        text = _render(date.fromisoformat(day), floors, shown, link)
+    return text
+
+
+def send_message(token: str, chat_id: str, text: str, session: requests.Session) -> None:
+    response = session.post(
+        f"https://api.telegram.org/bot{token}/sendMessage",
+        json={"chat_id": chat_id, "text": text, "disable_web_page_preview": True},
+        timeout=30,
+    )
+    response.raise_for_status()
+
+
+def main() -> int:
+    today = datetime.now(ZoneInfo("Europe/Rome")).date()
+    if not should_send(today):
+        print("domenica, nessun messaggio")
+        return 0
+    token, chat_id = os.environ.get("TELEGRAM_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if not token or not chat_id:
+        print("ERRORE: mancano TELEGRAM_TOKEN o TELEGRAM_CHAT_ID.", file=sys.stderr)
+        return 1
+    config = json.loads(Path("config.json").read_text(encoding="utf-8"))
+    dataset = json.loads(Path("data/morgagni.json").read_text(encoding="utf-8"))
+    text = format_message(dataset, today.isoformat(), config["page_url"])
+    send_message(token, chat_id, text, requests.Session())
+    print("Messaggio inviato.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
