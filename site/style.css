@@ -1,0 +1,173 @@
+:root {
+  --paper: #F3F6F8;
+  --ink: #14283B;
+  --muted: #5C6B7A;
+  --line: #D5DDE4;
+  --free: #1F9D6A;
+  --free-soft: #DDF2E8;
+  --now: #E8A100;
+  --warn: #B4361F;
+  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 1.25rem 1rem 3rem;
+  line-height: 1.4;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2.25rem;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+h1 .place {
+  display: block;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--muted);
+  letter-spacing: 0;
+  margin-top: 0.35rem;
+}
+
+.updated { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9rem; }
+
+.stale {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--warn);
+  background: #FBE9E5;
+  color: var(--warn);
+  font-weight: 700;
+}
+
+/* Giorni */
+.days {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  margin: 1.25rem -1rem 0;
+  padding: 0 1rem 0.25rem;
+  scrollbar-width: none;
+}
+
+.days button {
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0.5rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.days button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+/* Fascia oraria */
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 1rem 0 0.5rem;
+  font-size: 1.05rem;
+}
+
+.range select {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.3rem 0.4rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+}
+
+button:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--now);
+  outline-offset: 2px;
+}
+
+/* Piani */
+.floor { margin-top: 1.75rem; }
+
+.floor h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 0.25rem;
+  font-size: 1.35rem;
+}
+
+.floor h2 small { font-size: 0.9rem; font-weight: 400; color: var(--muted); }
+
+.notice { color: var(--muted); margin: 0.5rem 0; }
+
+.axis {
+  position: relative;
+  height: 1.1rem;
+  margin: 0.25rem 0 0.15rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.axis span { position: absolute; transform: translateX(-50%); }
+.axis span:first-child { transform: none; }
+.axis span:last-child { transform: translateX(-100%); }
+
+/* Aula */
+.room { border-top: 1px solid var(--line); }
+
+.room summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 0.65rem 0 0.7rem;
+}
+
+.room summary::-webkit-details-marker { display: none; }
+
+.room .head { display: flex; justify-content: space-between; gap: 1rem; }
+.room .name { font-weight: 700; font-size: 1.05rem; }
+.room .seats { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.room .until { margin: 0.1rem 0 0.4rem; color: var(--free); font-weight: 700; }
+.room.taken .until { color: var(--muted); font-weight: 400; }
+
+.bar {
+  position: relative;
+  height: 0.9rem;
+  border-radius: 3px;
+  background: repeating-linear-gradient(135deg, var(--line) 0 4px, #E6EBF0 4px 8px);
+  overflow: hidden;
+}
+
+.bar .free { position: absolute; top: 0; bottom: 0; background: var(--free); }
+.bar .want { position: absolute; top: -2px; bottom: -2px; border: 2px solid var(--ink); border-radius: 3px; }
+.bar .now { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--now); }
+
+.details { margin: 0 0 0.8rem; font-size: 0.95rem; }
+.details p { margin: 0.2rem 0; }
+.details b { display: inline-block; min-width: 5.5rem; }
+
+.others { margin-top: 0.5rem; }
+.others > summary {
+  cursor: pointer;
+  padding: 0.6rem 0;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
+.foot { margin-top: 3rem; color: var(--muted); font-size: 0.85rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .room[open] .details { animation: open 160ms ease-out; }
+  @keyframes open { from { opacity: 0; transform: translateY(-4px); } }
+}
