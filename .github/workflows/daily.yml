@@ -3,9 +3,10 @@ name: daily
 on:
   schedule:
     # Due orari UTC: il controllo sotto ne lascia passare uno solo, quello che
-    # corrisponde alle 07:00 in Italia (inverno 06:00 UTC, estate 05:00 UTC).
-    - cron: "0 5 * * 1-6"
-    - cron: "0 6 * * 1-6"
+    # corrisponde alle 07:07 in Italia (inverno 06:07 UTC, estate 05:07 UTC).
+    # Minuto 7 e non 0: allo scoccare dell'ora GitHub accumula più ritardi.
+    - cron: "7 5 * * 1-6"
+    - cron: "7 6 * * 1-6"
   workflow_dispatch:
 
 permissions:
@@ -30,8 +31,8 @@ jobs:
         run: |
           OFF=$(TZ=Europe/Rome date +%z)
           RUN=true
-          if [ "$SCHED" = "0 5 * * 1-6" ] && [ "$OFF" = "+0100" ]; then RUN=false; fi
-          if [ "$SCHED" = "0 6 * * 1-6" ] && [ "$OFF" = "+0200" ]; then RUN=false; fi
+          if [ "$SCHED" = "7 5 * * 1-6" ] && [ "$OFF" = "+0100" ]; then RUN=false; fi
+          if [ "$SCHED" = "7 6 * * 1-6" ] && [ "$OFF" = "+0200" ]; then RUN=false; fi
           echo "schedule='$SCHED' offset=$OFF run=$RUN"
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
@@ -65,6 +66,7 @@ jobs:
           git add data/morgagni.json
           if ! git diff --cached --quiet; then
             git commit -m "Aggiorna dati $(TZ=Europe/Rome date +%F)"
+            git pull --rebase
             git push
           fi
 

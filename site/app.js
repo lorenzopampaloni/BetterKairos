@@ -19,19 +19,38 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-function romeNow() {
+// Data (AAAA-MM-GG) e minuti dalla mezzanotte, in ora italiana.
+function romeParts(when) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
       timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(new Date()).map((p) => [p.type, p.value])
+    }).formatToParts(when).map((p) => [p.type, p.value])
   );
   return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
 }
 
+const romeNow = () => romeParts(new Date());
+
+const weekday = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay(); // 0 = domenica
+
+function previousDay(iso) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 function dayLabel(iso) {
-  const d = new Date(`${iso}T12:00:00`);
-  return `${WEEKDAYS[d.getDay()]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  return `${WEEKDAYS[weekday(iso)]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
+// Giorno dell'ultimo aggiornamento che dovrebbe già esserci: lun–sab alle 7,
+// con due ore di margine per i ritardi di GitHub.
+function expectedUpdateDay(now) {
+  let day = now.date;
+  if (weekday(day) !== 0 && now.minutes >= 9 * 60) return day;
+  do day = previousDay(day); while (weekday(day) === 0);
+  return day;
 }
 
 // La finestra libera che contiene tutta la fascia scelta, se c'è.
@@ -145,7 +164,7 @@ function showHeader() {
   const generated = new Date(state.data.generated_at);
   const fmt = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   document.getElementById("updated").textContent = `Aggiornato il ${fmt.format(generated).replace(",", " alle")}`;
-  document.getElementById("stale").hidden = Date.now() - generated.getTime() < 24 * 3600 * 1000;
+  document.getElementById("stale").hidden = romeParts(generated).date >= expectedUpdateDay(romeNow());
 }
 
 async function start() {
@@ -159,6 +178,10 @@ async function start() {
     return;
   }
   showHeader();
+  // I giorni già passati non servono; se sono tutti passati (dati vecchi) li mostro comunque.
+  const today = romeNow().date;
+  const upcoming = state.data.days.filter((d) => d.date >= today);
+  if (upcoming.length) state.data.days = upcoming;
   const nav = document.getElementById("days");
   for (const d of state.data.days) {
     nav.append(el("button", { type: "button", "data-day": d.date, "aria-pressed": "false" }, dayLabel(d.date)));
@@ -179,8 +202,7 @@ async function start() {
     render();
   });
 
-  const today = romeNow().date;
-  selectDay(state.data.days.some((d) => d.date === today) ? today : state.data.days[0].date);
+  selectDay(state.data.days[0].date);
 }
 
 start();

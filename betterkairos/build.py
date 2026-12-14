@@ -35,11 +35,12 @@ def _pairs(intervals: list[tuple[int, int]]) -> list[list[str]]:
 def _floor(config: dict, sede: dict, day: date, fetch: Callable[[str, date], dict]) -> dict:
     try:
         payload = fetch(sede["code"], day)
-    except KairosError as error:
-        print(f"ATTENZIONE: {error}", file=sys.stderr)
+        rooms, busy = parse_response(payload, sede["code"], config["exclude_rooms"])
+    except (KairosError, KeyError, ValueError, TypeError, AttributeError) as error:
+        # Dati assenti o strani: il piano risulta "non disponibile", mai "tutto libero".
+        print(f"ATTENZIONE: sede {sede['code']}, {day}: {error!r}", file=sys.stderr)
         return {"code": sede["code"], "name": sede["name"], "available": False, "rooms": []}
     open_min, close_min = to_minutes(config["open"]), to_minutes(config["close"])
-    rooms, busy = parse_response(payload, sede["code"], config["exclude_rooms"])
     out = []
     for room in rooms:
         room_busy = sorted(busy.get(room.code, []))

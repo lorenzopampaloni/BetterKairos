@@ -81,3 +81,53 @@ def test_main_writes_file(tmp_path, monkeypatch):
     assert main() == 0
     ds = json.loads((tmp_path / "data" / "morgagni.json").read_text(encoding="utf-8"))
     assert len(ds["days"]) == 6 and ds["days"][0]["floors"][0]["name"] == "1° piano"
+
+
+def _fetch_returning(payload):
+    def fetch(sede, day):
+        return payload
+    return fetch
+
+
+def _only_floor(payload):
+    cfg = dict(CFG, sedi=[{"code": "96", "name": "1° piano"}])
+    return build_dataset(cfg, [date(2026, 12, 15)], _fetch_returning(payload), NOW)["days"][0]["floors"][0]
+
+
+def test_missing_events_is_unavailable_not_all_free():
+    payload = load("kairos_96.json")
+    del payload["events"]
+    assert _only_floor(payload)["available"] is False
+
+
+def test_no_rooms_is_unavailable():
+    assert _only_floor({"events": [], "all_rooms": {}})["available"] is False
+
+
+def test_non_dict_body_is_unavailable():
+    assert _only_floor(["unexpected"])["available"] is False
+
+
+def test_malformed_event_is_unavailable_not_crash():
+    payload = load("kairos_96.json")
+    del payload["events"][0]["from"]
+    assert _only_floor(payload)["available"] is False
+
+
+def test_holiday_closure_without_annullato_is_busy():
+    payload = load("kairos_96.json")
+    payload["events"] = [{"CodiceAula": code, "from": "00:00:00", "to": "24:00:00", "type": "chiusura_type"}
+                         for code in ("488", "491", "505")]
+    floor = _only_floor(payload)
+    assert floor["available"] is True
+    assert all(r["free"] == [] for r in floor["rooms"])
+
+
+def test_main_keeps_old_file_when_kairos_answers_empty(tmp_path, monkeypatch):
+    (tmp_path / "config.json").write_text(json.dumps(CFG), encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "morgagni.json").write_text("OLD", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(build, "fetch_day", lambda sede, day, session, **kw: {"events": [], "all_rooms": {}})
+    assert main() == 1
+    assert (tmp_path / "data" / "morgagni.json").read_text(encoding="utf-8") == "OLD"

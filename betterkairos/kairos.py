@@ -28,15 +28,20 @@ def parse_response(
 
     Legge solo codice, nome, posti e orari: nessun altro campo degli eventi.
     """
+    if not isinstance(payload, dict) or not isinstance(payload.get("all_rooms"), dict) \
+            or not isinstance(payload.get("events"), list):
+        raise KairosError(f"sede {sede}: risposta senza elenco aule o eventi")
     excluded = {name.strip().lower() for name in exclude}
     rooms = [
         Room(str(r["room_code"]), r["room_name"], int(r.get("capacity") or 0))
-        for r in (payload.get("all_rooms") or {}).values()
+        for r in payload["all_rooms"].values()
         if str(r.get("area_code")) == sede and r["room_name"].strip().lower() not in excluded
     ]
+    if not rooms:
+        raise KairosError(f"sede {sede}: nessuna aula nella risposta")
     codes = {r.code for r in rooms}
     busy: dict[str, list[tuple[int, int]]] = {}
-    for event in payload.get("events") or []:
+    for event in payload["events"]:
         code = str(event.get("CodiceAula"))
         if str(event.get("Annullato")) == "1" or code not in codes:
             continue
