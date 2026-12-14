@@ -1,0 +1,19 @@
+{
+ "all_rooms": {
+  "488": {"room_code": "488", "room_name": "Auditorium B", "capacity": 252, "area_code": "96"},
+  "491": {"room_code": "491", "room_name": "Aula 101", "capacity": 98, "area_code": "96"},
+  "505": {"room_code": "505", "room_name": "Aula 120", "capacity": 65, "area_code": "96"},
+  "999": {"room_code": "999", "room_name": "SPAZIO CATERING", "capacity": 0, "area_code": "96"},
+  "c9001": {"room_code": "c9001", "room_name": "001", "capacity": 50, "area_code": "c9"}
+ },
+ "events": [
+  {"CodiceAula": "488", "NomeAula": "Auditorium B", "CodiceSede": "96", "Giorno": "2026-12-15", "from": "09:00:00", "to": "19:00:00", "Annullato": "0",
+   "name": "CORSO FINTO", "Utenti": [{"Nome": "Mario", "Cognome": "Rossi", "Mail": "mario.rossi@example.com"}]},
+  {"CodiceAula": "488", "NomeAula": "Auditorium B", "CodiceSede": "96", "Giorno": "2026-12-15", "from": "08:00:00", "to": "09:00:00", "Annullato": "1",
+   "name": "CORSO FINTO", "Utenti": [{"Nome": "Mario", "Cognome": "Rossi", "Mail": "mario.rossi@example.com"}]},
+  {"CodiceAula": "491", "NomeAula": "Aula 101", "CodiceSede": "96", "Giorno": "2026-12-15", "from": "10:00:00", "to": "12:00:00", "Annullato": "0",
+   "name": "CORSO FINTO", "Utenti": [{"Nome": "Mario", "Cognome": "Rossi", "Mail": "mario.rossi@example.com"}]},
+  {"CodiceAula": "491", "NomeAula": "Aula 101", "CodiceSede": "96", "Giorno": "2026-12-15", "from": "14:00:00", "to": "16:00:00", "Annullato": "0",
+   "name": "CORSO FINTO", "Utenti": [{"Nome": "Mario", "Cognome": "Rossi", "Mail": "mario.rossi@example.com"}]}
+ ]
+}
