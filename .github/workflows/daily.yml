@@ -1,0 +1,88 @@
+name: daily
+
+on:
+  schedule:
+    # Due orari UTC: il controllo sotto ne lascia passare uno solo, quello che
+    # corrisponde alle 07:00 in Italia (inverno 06:00 UTC, estate 05:00 UTC).
+    - cron: "0 5 * * 1-6"
+    - cron: "0 6 * * 1-6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        name: Solo alle 07:00 ora italiana
+        env:
+          SCHED: ${{ github.event.schedule }}
+        run: |
+          OFF=$(TZ=Europe/Rome date +%z)
+          RUN=true
+          if [ "$SCHED" = "0 5 * * 1-6" ] && [ "$OFF" = "+0100" ]; then RUN=false; fi
+          if [ "$SCHED" = "0 6 * * 1-6" ] && [ "$OFF" = "+0200" ]; then RUN=false; fi
+          echo "schedule='$SCHED' offset=$OFF run=$RUN"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+  update:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Installa
+        run: pip install -r requirements.txt
+
+      - name: Test
+        run: python -m pytest -q
+
+      - name: Scarica da Kairos
+        run: python -m betterkairos.build
+
+      - name: Salva i dati nel repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/morgagni.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Aggiorna dati $(TZ=Europe/Rome date +%F)"
+            git push
+          fi
+
+      - name: Prepara la pagina
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          cp -r data _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Messaggio Telegram
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m betterkairos.telegram
