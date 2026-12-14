@@ -1,0 +1,19 @@
+{
+ "sedi": [
+  {"code": "93", "name": "Piano terra"},
+  {"code": "96", "name": "1° piano"},
+  {"code": "97", "name": "2° piano"},
+  {"code": "99", "name": "3° piano"}
+ ],
+ "open": "08:00",
+ "close": "20:00",
+ "min_free_minutes": 30,
+ "days_ahead": 6,
+ "exclude_rooms": [
+  "AREA PIANO TERRA Ingresso centrale",
+  "Spazio catering PT DX",
+  "Spazio catering PT SX",
+  "SPAZIO CATERING"
+ ],
+ "page_url": ""
+}
