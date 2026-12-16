@@ -1,4 +1,4 @@
-# Aule libere al Morgagni
+# BetterKairos
 
 Ogni mattina (lun–sab, alle 7:00) scarica da [Kairos](https://kairos.unifi.it/agendaweb/) le
 prenotazioni delle aule del Centro Didattico Morgagni, calcola le aule libere della settimana,
