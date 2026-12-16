@@ -19,26 +19,31 @@ class Room:
     code: str
     name: str
     seats: int
+    sede: str
 
 
 def parse_response(
-    payload: dict, sede: str, exclude: list[str]
+    payload: dict, sedi: list[str], exclude: list[str], exclude_types: list[str]
 ) -> tuple[list[Room], dict[str, list[tuple[int, int]]]]:
-    """Aule della sede (tolte quelle escluse) e intervalli occupati per codice aula.
+    """Aule delle sedi (tolte quelle escluse per nome o per tipo Kairos) e intervalli occupati per codice aula.
 
-    Legge solo codice, nome, posti e orari: nessun altro campo degli eventi.
+    Legge solo codice, nome, posti, sede, tipo e orari: nessun altro campo degli eventi.
     """
     if not isinstance(payload, dict) or not isinstance(payload.get("all_rooms"), dict) \
             or not isinstance(payload.get("events"), list):
-        raise KairosError(f"sede {sede}: risposta senza elenco aule o eventi")
+        raise KairosError(f"sedi {sedi}: risposta senza elenco aule o eventi")
+    wanted = set(sedi)
     excluded = {name.strip().lower() for name in exclude}
+    excluded_types = set(exclude_types)
     rooms = [
-        Room(str(r["room_code"]), r["room_name"], int(r.get("capacity") or 0))
+        Room(str(r["room_code"]), r["room_name"], int(r.get("capacity") or 0), str(r.get("area_code")))
         for r in payload["all_rooms"].values()
-        if str(r.get("area_code")) == sede and r["room_name"].strip().lower() not in excluded
+        if str(r.get("area_code")) in wanted
+        and str(r.get("type")) not in excluded_types
+        and r["room_name"].strip().lower() not in excluded
     ]
     if not rooms:
-        raise KairosError(f"sede {sede}: nessuna aula nella risposta")
+        raise KairosError(f"sedi {sedi}: nessuna aula nella risposta")
     codes = {r.code for r in rooms}
     busy: dict[str, list[tuple[int, int]]] = {}
     for event in payload["events"]:
@@ -50,10 +55,10 @@ def parse_response(
 
 
 def fetch_day(
-    sede: str, day: date, session: requests.Session, attempts: int = 3, pause: float = 1.0
+    sedi: list[str], day: date, session: requests.Session, attempts: int = 3, pause: float = 1.0
 ) -> dict:
-    """Risposta JSON di Kairos per una sede in un giorno; KairosError dopo l'ultimo tentativo."""
-    params = {"form-type": "rooms", "sede": sede, "date": day.strftime("%d-%m-%Y"), "_lang": "it"}
+    """Risposta JSON di Kairos per alcune sedi in un giorno; KairosError dopo l'ultimo tentativo."""
+    params = {"form-type": "rooms", "sede[]": list(sedi), "date": day.strftime("%d-%m-%Y"), "_lang": "it"}
     last_error = None
     for _ in range(attempts):
         time.sleep(pause)
@@ -63,4 +68,4 @@ def fetch_day(
             return response.json()
         except (requests.RequestException, ValueError) as error:
             last_error = error
-    raise KairosError(f"sede {sede}, {day}: {last_error}")
+    raise KairosError(f"sedi {sedi}, {day}: {last_error}")
