@@ -1,14 +1,26 @@
 name: daily
-# Aule libere al Morgagni: scarica da Kairos, pubblica la pagina, manda il messaggio Telegram.
+# Aule libere: scarica da Kairos, pubblica la pagina, manda il messaggio Telegram.
+#
+# Chi lo avvia:
+# - cron-job.org alle 07:00 ora italiana, lun–sab (avvio principale, puntuale);
+# - i cron di GitHub qui sotto, di riserva: GitHub può farli partire con ore di ritardo;
+# - a mano da Actions → daily → Run workflow.
+# Il controllo "gate" guarda l'ora vera in Italia e i dati già pubblicati: aggiorna una
+# volta al giorno (dalle 06:50), e manda il messaggio solo entro le 10:00.
 
 on:
   schedule:
-    # Due orari UTC: il controllo sotto ne lascia passare uno solo, quello che
-    # corrisponde alle 07:07 in Italia (inverno 06:07 UTC, estate 05:07 UTC).
-    # Minuto 7 e non 0: allo scoccare dell'ora GitHub accumula più ritardi.
-    - cron: "7 5 * * 1-6"
-    - cron: "7 6 * * 1-6"
+    - cron: "7 5,6,7,8 * * 1-6"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Aggiorna anche se i dati di oggi ci sono già"
+        type: boolean
+        default: false
+      telegram:
+        description: "Manda il messaggio Telegram (solo tra le 06:50 e le 10:00)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -23,23 +35,23 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     outputs:
-      run: ${{ steps.check.outputs.run }}
+      refresh: ${{ steps.check.outputs.refresh }}
+      telegram: ${{ steps.check.outputs.telegram }}
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
       - id: check
-        name: Solo alle 07:00 ora italiana
+        name: Serve aggiornare? (ora italiana, dati già pubblicati)
         env:
-          SCHED: ${{ github.event.schedule }}
-        run: |
-          OFF=$(TZ=Europe/Rome date +%z)
-          RUN=true
-          if [ "$SCHED" = "7 5 * * 1-6" ] && [ "$OFF" = "+0100" ]; then RUN=false; fi
-          if [ "$SCHED" = "7 6 * * 1-6" ] && [ "$OFF" = "+0200" ]; then RUN=false; fi
-          echo "schedule='$SCHED' offset=$OFF run=$RUN"
-          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+          FORCE: ${{ inputs.force && '--force' || '' }}
+          NO_TELEGRAM: ${{ github.event.inputs.telegram == 'false' && '--no-telegram' || '' }}
+        run: python -m betterkairos.gate data/morgagni.json $FORCE $NO_TELEGRAM
 
   update:
     needs: gate
-    if: needs.gate.outputs.run == 'true'
+    if: needs.gate.outputs.refresh == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -104,6 +116,7 @@ jobs:
           artifact_name: github-pages-${{ github.run_attempt }}
 
       - name: Messaggio Telegram
+        if: needs.gate.outputs.telegram == 'true'
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
