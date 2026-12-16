@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+from betterkairos.gate import MESSAGE_UNTIL
+
 WEEKDAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
 TITLE = "Aule libere al Morgagni"
 
@@ -86,8 +88,16 @@ def send_message(token: str, chat_id: str, text: str, session: requests.Session)
         raise TelegramError(f"Telegram ha risposto {response.status_code}: {description}") from None
 
 
+def rome_now() -> datetime:
+    return datetime.now(ZoneInfo("Europe/Rome"))
+
+
 def main() -> int:
-    today = datetime.now(ZoneInfo("Europe/Rome")).date()
+    now = rome_now()
+    today = now.date()
+    if now.time() >= MESSAGE_UNTIL:
+        print("dopo le 10: il messaggio del mattino non serve più")
+        return 0
     if not should_send(today):
         print("domenica, nessun messaggio")
         return 0
@@ -97,6 +107,10 @@ def main() -> int:
         return 1
     config = json.loads(Path("config.json").read_text(encoding="utf-8"))
     dataset = json.loads((Path("data") / f"{config['telegram_place']}.json").read_text(encoding="utf-8"))
+    if datetime.fromisoformat(dataset["generated_at"]).astimezone(now.tzinfo).date() != today:
+        # Kairos non ha risposto stamattina per questo luogo: meglio nessun messaggio che orari di ieri.
+        print(f"ERRORE: dati di {config['telegram_place']} non aggiornati oggi; nessun messaggio.", file=sys.stderr)
+        return 1
     text = format_message(dataset, today.isoformat(), telegram_link(config["page_url"]))
     send_message(token, chat_id, text, requests.Session())
     print("Messaggio inviato.")

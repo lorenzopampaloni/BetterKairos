@@ -36,8 +36,14 @@ def _unavailable(sede: dict) -> dict:
     return {"code": sede["code"], "name": sede["name"], "available": False, "rooms": []}
 
 
-def _floors(config: dict, place: dict, day: date, fetch: Callable[[list[str], date], dict]) -> list[dict]:
-    """Un piano/edificio per sede del luogo che ha aule; tutti "non disponibili" se Kairos non risponde."""
+GIVE_UP_AFTER = 3  # luoghi falliti di fila: Kairos è giù, inutile aspettare ore per gli altri
+
+
+def _floors(config: dict, place: dict, day: date, fetch: Callable[[list[str], date], dict]) -> tuple[list[dict], bool]:
+    """Un piano/edificio per sede del luogo che ha aule, e se Kairos ha risposto.
+
+    Se Kairos non risponde, tutte le sedi del luogo risultano "non disponibili".
+    """
     codes = [sede["code"] for sede in place["sedi"]]
     open_min, close_min = to_minutes(config["open"]), to_minutes(config["close"])
     try:
@@ -60,21 +66,25 @@ def _floors(config: dict, place: dict, day: date, fetch: Callable[[list[str], da
             for room in out:
                 del room["_free_minutes"]
             floors.append({"code": sede["code"], "name": sede["name"], "available": True, "rooms": out})
-        return floors
+        return floors, True
     except (KairosError, KeyError, ValueError, TypeError, AttributeError) as error:
         # Dati assenti o strani: il luogo risulta "non disponibile", mai "tutto libero".
         print(f"ATTENZIONE: {place['slug']}, {day}: {error!r}", file=sys.stderr)
-        return [_unavailable(sede) for sede in place["sedi"]]
+        return [_unavailable(sede) for sede in place["sedi"]], False
 
 
 def build_place(config: dict, place: dict, days: list[date], fetch: Callable[[list[str], date], dict],
                 now: datetime) -> dict:
-    return {
-        "generated_at": now.isoformat(timespec="seconds"),
-        "open": config["open"],
-        "close": config["close"],
-        "days": [{"date": day.isoformat(), "floors": _floors(config, place, day, fetch)} for day in days],
-    }
+    out, failed = [], False
+    for day in days:
+        if failed:  # dopo un giorno fallito non si insiste: ogni tentativo costa fino a un minuto e mezzo
+            floors = [_unavailable(sede) for sede in place["sedi"]]
+        else:
+            floors, ok = _floors(config, place, day, fetch)
+            failed = not ok
+        out.append({"date": day.isoformat(), "floors": floors})
+    return {"generated_at": now.isoformat(timespec="seconds"), "open": config["open"], "close": config["close"],
+            "days": out}
 
 
 def _write(path: Path, data: dict) -> None:
@@ -87,15 +97,20 @@ def main() -> int:
     days = working_days(now.date(), config["days_ahead"])
     session = requests.Session()
     DATA.mkdir(exist_ok=True)
-    listed, fresh = [], 0
+    listed, fresh, failed_in_a_row = [], 0, 0
     for place in config["places"]:
-        dataset = build_place(config, place, days, lambda codes, day: fetch_day(codes, day, session), now)
         path = DATA / f"{place['slug']}.json"
-        if any(f["available"] for d in dataset["days"] for f in d["floors"]):
-            _write(path, dataset)
-            fresh += 1
+        if failed_in_a_row >= GIVE_UP_AFTER:
+            print(f"ERRORE: {place['slug']}: saltato, Kairos non risponde; dati precedenti mantenuti.", file=sys.stderr)
         else:
-            print(f"ERRORE: {place['slug']}: Kairos non ha risposto; dati precedenti mantenuti.", file=sys.stderr)
+            dataset = build_place(config, place, days, lambda codes, day: fetch_day(codes, day, session), now)
+            if any(f["available"] for d in dataset["days"] for f in d["floors"]):
+                _write(path, dataset)
+                fresh += 1
+                failed_in_a_row = 0
+            else:
+                failed_in_a_row += 1
+                print(f"ERRORE: {place['slug']}: Kairos non ha risposto; dati precedenti mantenuti.", file=sys.stderr)
         if path.exists():
             listed.append({"slug": place["slug"], "name": place["name"]})
     if not fresh:

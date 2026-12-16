@@ -47,12 +47,14 @@ jobs:
         env:
           FORCE: ${{ inputs.force && '--force' || '' }}
           NO_TELEGRAM: ${{ github.event.inputs.telegram == 'false' && '--no-telegram' || '' }}
-        run: python -m betterkairos.gate data/index.json $FORCE $NO_TELEGRAM
+        run: python -m betterkairos.gate data/index.json data/morgagni.json $FORCE $NO_TELEGRAM
 
   update:
     needs: gate
     if: needs.gate.outputs.refresh == 'true'
     runs-on: ubuntu-latest
+    # Se Kairos è lentissimo il giro non tiene occupata la coda per ore.
+    timeout-minutes: 40
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}

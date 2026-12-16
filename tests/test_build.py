@@ -188,3 +188,31 @@ def test_main_keeps_old_file_when_kairos_answers_empty(tmp_path, monkeypatch):
     monkeypatch.setattr(build, "fetch_day", lambda sedi, day, session, **kw: {"events": [], "all_rooms": {}})
     assert main() == 1
     assert (tmp_path / "data" / "morgagni.json").read_text(encoding="utf-8") == "OLD"
+
+
+def test_place_stops_asking_after_a_failed_day():
+    calls = []
+
+    def down(sedi, day):
+        calls.append(day)
+        raise KairosError("down")
+
+    days = [date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17)]
+    ds = build_place(CFG, DOWN, days, down, NOW)
+    assert len(calls) == 1
+    assert all(not f["available"] for d in ds["days"] for f in d["floors"])
+
+
+def test_main_gives_up_when_kairos_is_down(tmp_path, monkeypatch):
+    places = [{"slug": f"p{i}", "name": f"P{i}", "sedi": [{"code": "97", "name": "x"}]} for i in range(6)]
+    (tmp_path / "config.json").write_text(json.dumps(dict(CFG, places=places)), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    calls = []
+
+    def always_down(sedi, day, session, **kwargs):
+        calls.append(day)
+        raise KairosError("down")
+
+    monkeypatch.setattr(build, "fetch_day", always_down)
+    assert main() == 1
+    assert len(calls) == 3

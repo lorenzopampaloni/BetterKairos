@@ -57,3 +57,11 @@ def test_missing_or_broken_data_refreshes():
 
 def test_summer_time():
     assert decide(at("2026-06-16T07:07"), "2026-06-15T07:01:00+02:00") == (True, True)
+
+
+def test_oldest_of_several_files_counts(tmp_path):
+    from betterkairos.gate import oldest_generated
+    (tmp_path / "a.json").write_text('{"generated_at": "2026-12-16T07:02:00+01:00"}', encoding="utf-8")
+    (tmp_path / "b.json").write_text('{"generated_at": "2026-12-15T07:02:00+01:00"}', encoding="utf-8")
+    assert oldest_generated([tmp_path / "a.json", tmp_path / "b.json"]) == "2026-12-15T07:02:00+01:00"
+    assert oldest_generated([tmp_path / "a.json", tmp_path / "missing.json"]) is None

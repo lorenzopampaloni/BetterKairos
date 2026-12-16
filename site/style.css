@@ -137,6 +137,17 @@ button:focus-visible, select:focus-visible, summary:focus-visible {
 
 .notice { color: var(--muted); margin: 0.5rem 0; }
 
+.retry {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
 .axis {
   position: relative;
   height: 1.1rem;

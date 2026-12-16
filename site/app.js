@@ -120,6 +120,7 @@ function axis(open, close) {
 }
 
 function render() {
+  if (!state.data) return;
   const day = state.data.days.find((d) => d.date === state.day);
   const open = toMin(state.data.open), close = toMin(state.data.close);
   const showNow = state.day === romeNow().date;
@@ -168,9 +169,16 @@ function showHeader() {
   document.getElementById("stale").hidden = romeParts(generated).date >= expectedUpdateDay(romeNow());
 }
 
+// Niente dati per il luogo scelto: via tutto quello del luogo precedente, con un tasto per riprovare.
 function showProblem(text) {
+  state.data = null;
+  document.getElementById("updated").textContent = "";
+  document.getElementById("stale").hidden = true;
   document.getElementById("days").replaceChildren();
-  document.getElementById("floors").replaceChildren(el("p", { class: "notice" }, text));
+  for (const id of ["from", "to"]) document.getElementById(id).disabled = true;
+  const retry = el("button", { type: "button", class: "retry" }, "Riprova");
+  retry.addEventListener("click", () => loadPlace(state.place, true));
+  document.getElementById("floors").replaceChildren(el("p", { class: "notice" }, text, " ", retry));
 }
 
 // Il luogo da aprire: quello nell'indirizzo, poi l'ultimo scelto, poi il Morgagni.
@@ -205,6 +213,7 @@ async function loadPlace(slug, keepView) {
   }
   if (ticket !== state.loading) return; // nel frattempo è stato scelto un altro luogo
   state.data = data;
+  for (const id of ["from", "to"]) document.getElementById(id).disabled = false;
   showHeader();
   // I giorni già passati non servono; se sono tutti passati (dati vecchi) li mostro comunque.
   const today = romeNow().date;

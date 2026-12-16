@@ -67,21 +67,6 @@ def test_main_without_secrets_fails(monkeypatch):
     assert telegram.main() == 1
 
 
-def test_main_sends_the_telegram_place(tmp_path, monkeypatch):
-    cfg = {"telegram_place": "luogo", "page_url": "https://x.github.io/y/"}
-    (tmp_path / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
-    (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "luogo.json").write_text(json.dumps(DS), encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("TELEGRAM_TOKEN", "t")
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", "c")
-    monkeypatch.setattr(telegram, "should_send", lambda today: True)
-    sent = []
-    monkeypatch.setattr(telegram, "send_message", lambda token, chat, text, session: sent.append(text))
-    assert telegram.main() == 0
-    assert "https://x.github.io/y/?ref=telegram" in sent[0]
-
-
 class FakeSession:
     def __init__(self, status):
         self.status, self.sent = status, None
@@ -125,3 +110,36 @@ def test_network_error_hides_token():
 
 def test_link_marks_visits_from_telegram():
     assert telegram.telegram_link("https://x.github.io/y/") == "https://x.github.io/y/?ref=telegram"
+
+
+def _telegram_setup(tmp_path, monkeypatch, generated_at, now):
+    ds = dict(DS, generated_at=generated_at)
+    cfg = {"telegram_place": "luogo", "page_url": "https://x.github.io/y/"}
+    (tmp_path / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "luogo.json").write_text(json.dumps(ds), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TELEGRAM_TOKEN", "t")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "c")
+    monkeypatch.setattr(telegram, "rome_now", lambda: now)
+    sent = []
+    monkeypatch.setattr(telegram, "send_message", lambda token, chat, text, session: sent.append(text))
+    return sent
+
+
+def test_main_does_not_send_yesterday_s_data(tmp_path, monkeypatch):
+    sent = _telegram_setup(tmp_path, monkeypatch, "2026-12-15T07:01:00+01:00", NOW.replace(day=16, hour=7, minute=5))
+    assert telegram.main() == 1
+    assert sent == []
+
+
+def test_main_does_not_send_after_ten(tmp_path, monkeypatch):
+    sent = _telegram_setup(tmp_path, monkeypatch, "2026-12-16T07:01:00+01:00", NOW.replace(day=16, hour=10, minute=30))
+    assert telegram.main() == 0
+    assert sent == []
+
+
+def test_main_sends_today_s_data_in_the_morning(tmp_path, monkeypatch):
+    sent = _telegram_setup(tmp_path, monkeypatch, "2026-12-16T07:01:00+01:00", NOW.replace(day=16, hour=7, minute=5))
+    assert telegram.main() == 0
+    assert len(sent) == 1
