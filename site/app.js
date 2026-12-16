@@ -1,7 +1,8 @@
 "use strict";
 
 const WEEKDAYS = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
-const state = { data: null, day: null, from: 0, to: 0 };
+const DEFAULT_PLACE = "morgagni";
+const state = { places: [], place: null, data: null, day: null, from: 0, to: 0, loading: 0 };
 
 const toMin = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 const toHHMM = (min) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
@@ -152,9 +153,9 @@ function render() {
   }
 }
 
-function selectDay(iso) {
+function selectDay(iso, keepRange = false) {
   state.day = iso;
-  [state.from, state.to] = defaultRange(iso === romeNow().date);
+  if (!keepRange) [state.from, state.to] = defaultRange(iso === romeNow().date);
   for (const b of document.querySelectorAll(".days button")) b.setAttribute("aria-pressed", String(b.dataset.day === iso));
   fillSelects();
   render();
@@ -167,25 +168,69 @@ function showHeader() {
   document.getElementById("stale").hidden = romeParts(generated).date >= expectedUpdateDay(romeNow());
 }
 
-async function start() {
+function showProblem(text) {
+  document.getElementById("days").replaceChildren();
+  document.getElementById("floors").replaceChildren(el("p", { class: "notice" }, text));
+}
+
+// Il luogo da aprire: quello nell'indirizzo, poi l'ultimo scelto, poi il Morgagni.
+function choosePlace() {
+  const known = new Set(state.places.map((p) => p.slug));
+  let saved = null;
+  try { saved = localStorage.getItem("place"); } catch { /* memoria del browser non disponibile */ }
+  const wanted = [new URLSearchParams(location.search).get("sede"), saved, DEFAULT_PLACE];
+  return wanted.find((slug) => slug && known.has(slug)) || state.places[0].slug;
+}
+
+function rememberPlace(slug) {
+  try { localStorage.setItem("place", slug); } catch { /* pazienza */ }
+  const url = new URL(location.href);
+  url.searchParams.delete("ref"); // un link condiviso non è una visita da Telegram
+  url.searchParams.set("sede", slug);
+  history.replaceState(null, "", url);
+}
+
+async function loadPlace(slug, keepView) {
+  const ticket = ++state.loading;
+  state.place = slug;
+  document.getElementById("place").value = slug;
+  let data;
   try {
-    const response = await fetch("data/morgagni.json", { cache: "no-cache" });
+    const response = await fetch(`data/${slug}.json`, { cache: "no-cache" });
     if (!response.ok) throw new Error(response.status);
-    state.data = await response.json();
+    data = await response.json();
   } catch {
-    document.getElementById("floors").replaceChildren(
-      el("p", { class: "notice" }, "Non riesco a caricare i dati. Controlla la connessione e ricarica la pagina."));
+    if (ticket === state.loading) showProblem("Non riesco a caricare i dati. Controlla la connessione e ricarica la pagina.");
     return;
   }
+  if (ticket !== state.loading) return; // nel frattempo è stato scelto un altro luogo
+  state.data = data;
   showHeader();
   // I giorni già passati non servono; se sono tutti passati (dati vecchi) li mostro comunque.
   const today = romeNow().date;
   const upcoming = state.data.days.filter((d) => d.date >= today);
   if (upcoming.length) state.data.days = upcoming;
-  const nav = document.getElementById("days");
-  for (const d of state.data.days) {
-    nav.append(el("button", { type: "button", "data-day": d.date, "aria-pressed": "false" }, dayLabel(d.date)));
+  document.getElementById("days").replaceChildren(...state.data.days.map((d) =>
+    el("button", { type: "button", "data-day": d.date, "aria-pressed": "false" }, dayLabel(d.date))));
+  const sameDay = keepView && state.data.days.some((d) => d.date === state.day);
+  selectDay(sameDay ? state.day : state.data.days[0].date, sameDay);
+}
+
+async function start() {
+  try {
+    const response = await fetch("data/index.json", { cache: "no-cache" });
+    if (!response.ok) throw new Error(response.status);
+    state.places = (await response.json()).places;
+  } catch {
+    state.places = [];
   }
+  if (!state.places.length) state.places = [{ slug: DEFAULT_PLACE, name: "Centro Didattico Morgagni" }];
+
+  const place = document.getElementById("place");
+  place.replaceChildren(...state.places.map((p) => el("option", { value: p.slug }, p.name)));
+  place.addEventListener("change", () => { rememberPlace(place.value); loadPlace(place.value, true); });
+
+  const nav = document.getElementById("days");
   nav.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) selectDay(b.dataset.day); });
 
   const from = document.getElementById("from"), to = document.getElementById("to");
@@ -202,7 +247,7 @@ async function start() {
     render();
   });
 
-  selectDay(state.data.days[0].date);
+  await loadPlace(choosePlace(), false);
 }
 
 start();
