@@ -96,7 +96,7 @@ def main() -> int:
         print("ERRORE: mancano TELEGRAM_TOKEN o TELEGRAM_CHAT_ID.", file=sys.stderr)
         return 1
     config = json.loads(Path("config.json").read_text(encoding="utf-8"))
-    dataset = json.loads(Path("data/morgagni.json").read_text(encoding="utf-8"))
+    dataset = json.loads((Path("data") / f"{config['telegram_place']}.json").read_text(encoding="utf-8"))
     text = format_message(dataset, today.isoformat(), telegram_link(config["page_url"]))
     send_message(token, chat_id, text, requests.Session())
     print("Messaggio inviato.")

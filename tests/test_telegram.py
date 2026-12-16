@@ -4,11 +4,14 @@ import pytest
 import requests
 
 from betterkairos import telegram
-from betterkairos.build import build_dataset
-from betterkairos.telegram import format_message, should_send
-from tests.test_build import CFG, NOW, fake_fetch
+import json
 
-DS = build_dataset(CFG, [date(2026, 12, 15)], fake_fetch, NOW)
+from betterkairos.build import build_place
+from betterkairos.telegram import format_message, should_send
+from tests.test_build import CFG, MORGAGNI, NOW, fake_fetch
+
+DS = build_place(CFG, MORGAGNI, [date(2026, 12, 15)], fake_fetch, NOW)
+DS["days"][0]["floors"].append({"code": "97", "name": "2° piano", "available": False, "rooms": []})
 
 
 def big_dataset(rooms: int) -> dict:
@@ -62,6 +65,21 @@ def test_main_without_secrets_fails(monkeypatch):
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
     monkeypatch.setattr(telegram, "should_send", lambda today: True)
     assert telegram.main() == 1
+
+
+def test_main_sends_the_telegram_place(tmp_path, monkeypatch):
+    cfg = {"telegram_place": "luogo", "page_url": "https://x.github.io/y/"}
+    (tmp_path / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "luogo.json").write_text(json.dumps(DS), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TELEGRAM_TOKEN", "t")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "c")
+    monkeypatch.setattr(telegram, "should_send", lambda today: True)
+    sent = []
+    monkeypatch.setattr(telegram, "send_message", lambda token, chat, text, session: sent.append(text))
+    assert telegram.main() == 0
+    assert "https://x.github.io/y/?ref=telegram" in sent[0]
 
 
 class FakeSession:

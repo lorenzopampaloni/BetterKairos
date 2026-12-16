@@ -1,8 +1,8 @@
 # BetterKairos
 
 Ogni mattina (lun–sab, alle 7:00) scarica da [Kairos](https://kairos.unifi.it/agendaweb/) le
-prenotazioni delle aule del Centro Didattico Morgagni, calcola le aule libere della settimana,
-aggiorna la pagina web e manda su Telegram quelle libere oggi.
+prenotazioni delle aule di tutte le sedi UniFI, calcola le aule libere della settimana,
+aggiorna la pagina web e manda su Telegram quelle libere oggi al Morgagni.
 
 Kairos dice solo cosa è prenotato: un'aula "libera" potrebbe comunque essere chiusa.
 
@@ -10,10 +10,15 @@ Kairos dice solo cosa è prenotato: un'aula "libera" potrebbe comunque essere ch
 
 Tutto è in `config.json`:
 
-- `sedi`: codici Kairos delle sedi e nome da mostrare (Morgagni: 93, 96, 97, 99).
+- `places`: i luoghi del selettore. `slug` finisce nell'indirizzo (`?sede=novoli`) e nel nome
+  del file `data/<slug>.json`: **non cambiarlo**, i link condivisi smetterebbero di funzionare.
+  `sedi`: codici Kairos (da `https://kairos.unifi.it/agendaweb/combo.php?sw=rooms_`, variabile
+  `elenco_sedi`) e nome della sezione. Una sede nuova su Kairos va aggiunta qui a mano.
+- `telegram_place`: il luogo del messaggio Telegram.
 - `open` / `close`: orario considerato.
 - `min_free_minutes`: finestre libere più corte non vengono mostrate.
 - `exclude_rooms`: nomi delle aule da non mostrare (maiuscole/minuscole indifferenti).
+- `exclude_types`: tipi di spazio Kairos da non mostrare (`17` = aree, atri, spazi catering).
 - `page_url`: indirizzo della pagina, usato nel messaggio Telegram.
 
 ## Impostazioni su GitHub
@@ -51,7 +56,7 @@ workflow fa aggiornare una sola volta al giorno, e manda il messaggio solo fino 
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt
 .venv/Scripts/python -m pytest
-.venv/Scripts/python -m betterkairos.build      # scrive data/morgagni.json
+.venv/Scripts/python -m betterkairos.build      # scrive data/<luogo>.json e data/index.json
 ```
 
 I file pubblicati contengono solo aule e orari: nessun nome o email presi da Kairos.

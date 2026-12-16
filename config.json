@@ -1,10 +1,136 @@
 {
- "sedi": [
-  {"code": "93", "name": "Piano terra"},
-  {"code": "96", "name": "1° piano"},
-  {"code": "97", "name": "2° piano"},
-  {"code": "99", "name": "3° piano"}
+ "places": [
+  {"slug": "agraria", "name": "Agraria – Cascine e Quaracchi", "sedi": [
+   {"code": "26", "name": "Cascine (Aula Magna)"},
+   {"code": "25", "name": "Cascine (A, B, C, D, L)"},
+   {"code": "claagr", "name": "Cascine (CLA)"},
+   {"code": "27", "name": "Cascine (F, G, I, Z1, Z2)"},
+   {"code": "30", "name": "Laboratori Didattici (E, J)"},
+   {"code": "28", "name": "Quaracchi"},
+   {"code": "29", "name": "Via Maragliano (W1, W2)"}
+  ]},
+  {"slug": "biologia", "name": "Biologia – Palazzo Nonfinito e altre sedi", "sedi": [
+   {"code": "60", "name": "Laboratorio A. Becciolini"},
+   {"code": "59", "name": "Biologia Vegetale"},
+   {"code": "56", "name": "Palazzo Nonfinito"}
+  ]},
+  {"slug": "calenzano", "name": "Calenzano – Design Campus", "sedi": [
+   {"code": "105", "name": "Design Campus"}
+  ]},
+  {"slug": "careggi", "name": "Careggi – Padiglioni", "sedi": [
+   {"code": "car2", "name": "Careggi Margherita"},
+   {"code": "car3", "name": "Careggi Odontostomatologia"},
+   {"code": "73", "name": "Padiglione 13 – Clinica Medica"},
+   {"code": "72", "name": "Padiglione 27 – Cubo"},
+   {"code": "78", "name": "Padiglione 6 – Ex Presidenza Medicina"},
+   {"code": "74", "name": "Padiglione 8b – Clinica Chirurgica"},
+   {"code": "80", "name": "Ponte di Mezzo"},
+   {"code": "77", "name": "Scienze Biomediche Sperimentali e Cliniche"},
+   {"code": "75", "name": "Scienze Fisiologiche"},
+   {"code": "81", "name": "Sezione di Igiene"}
+  ]},
+  {"slug": "morgagni", "name": "Centro Didattico Morgagni", "sedi": [
+   {"code": "93", "name": "Piano terra"},
+   {"code": "96", "name": "1° piano"},
+   {"code": "97", "name": "2° piano"},
+   {"code": "99", "name": "3° piano"},
+   {"code": "100", "name": "Ex-Farmacologia"}
+  ]},
+  {"slug": "centro", "name": "Centro storico – Studi Umanistici", "sedi": [
+   {"code": "18", "name": "Aule di Via Laura 48"},
+   {"code": "16", "name": "Battilani – via S. Reparata 27r"},
+   {"code": "52", "name": "DSAGAS – via G. Capponi 9"},
+   {"code": "51", "name": "DSAGAS – San Gallo 10"},
+   {"code": "12", "name": "Piazza Brunelleschi 4"},
+   {"code": "15", "name": "Plesso di via G. Capponi 9"},
+   {"code": "20", "name": "Presidenza Scuola"},
+   {"code": "10", "name": "San Gallo 10"},
+   {"code": "santapollonia", "name": "Santa Apollonia"},
+   {"code": "smda", "name": "Santa Maria degli Angeli"},
+   {"code": "11", "name": "Santa Reparata 93"},
+   {"code": "alf39", "name": "via Alfani 39"},
+   {"code": "idi", "name": "via Alfani 56/b"}
+  ]},
+  {"slug": "cinema-principe", "name": "Cinema Principe", "sedi": [
+   {"code": "PRINC", "name": "Cinema Principe"}
+  ]},
+  {"slug": "cla", "name": "CLA – via Alfani 58", "sedi": [
+   {"code": "alf58", "name": "CLA – via Alfani 58"}
+  ]},
+  {"slug": "disei", "name": "DISEI", "sedi": [
+   {"code": "46", "name": "DISEI"}
+  ]},
+  {"slug": "geologia", "name": "Geologia – via La Pira", "sedi": [
+   {"code": "7", "name": "Geologia"}
+  ]},
+  {"slug": "papirologico", "name": "Istituto Papirologico", "sedi": [
+   {"code": "papiro", "name": "Istituto Papirologico – via Borgo Albizi 12"}
+  ]},
+  {"slug": "farmaco", "name": "Laboratori area del farmaco", "sedi": [
+   {"code": "107", "name": "Laboratori area del farmaco"}
+  ]},
+  {"slug": "museo-preistoria", "name": "Museo di Preistoria", "sedi": [
+   {"code": "mus_pre", "name": "Museo di Preistoria"}
+  ]},
+  {"slug": "neurofarba", "name": "Neurofarba", "sedi": [
+   {"code": "106", "name": "Neurofarba"}
+  ]},
+  {"slug": "novoli", "name": "Novoli", "sedi": [
+   {"code": "c9", "name": "C9"},
+   {"code": "4", "name": "D15"},
+   {"code": "1", "name": "D4"},
+   {"code": "2", "name": "D5"},
+   {"code": "3", "name": "D6"},
+   {"code": "43", "name": "D6 – Scienze Economiche"}
+  ]},
+  {"slug": "prato", "name": "Prato – PIN ed Ex Lanificio", "sedi": [
+   {"code": "EXLAN", "name": "Ex Lanificio Mazzini"},
+   {"code": "pin1", "name": "PIN – edificio A"},
+   {"code": "pin2", "name": "PIN – edificio B"}
+  ]},
+  {"slug": "avvenire", "name": "Pubblica Assistenza L'Avvenire", "sedi": [
+   {"code": "PAAVV", "name": "Pubblica Assistenza L'Avvenire"}
+  ]},
+  {"slug": "santa-marta", "name": "Santa Marta – Ingegneria", "sedi": [
+   {"code": "91", "name": "Piano terra"},
+   {"code": "94", "name": "1° piano"},
+   {"code": "92", "name": "Laboratori didattici"},
+   {"code": "98", "name": "Sala Caminetto"},
+   {"code": "95", "name": "Sottosuolo"}
+  ]},
+  {"slug": "santa-teresa", "name": "Santa Teresa e Santa Verdiana", "sedi": [
+   {"code": "103", "name": "Santa Teresa"},
+   {"code": "102", "name": "Santa Verdiana"}
+  ]},
+  {"slug": "scifopsi", "name": "SCIFOPSI", "sedi": [
+   {"code": "19", "name": "SCIFOPSI"}
+  ]},
+  {"slug": "sesto", "name": "Sesto Fiorentino – Polo scientifico", "sedi": [
+   {"code": "METROP", "name": "Campus di Sesto – Città Metropolitana (Enrica Calabresi)"},
+   {"code": "35", "name": "Complesso aule – Biblioteca"},
+   {"code": "58", "name": "Dip. Biologia"},
+   {"code": "110", "name": "Dip. Chimica – edificio 301"},
+   {"code": "37", "name": "Dip. di Chimica"},
+   {"code": "38", "name": "Dip. di Fisica"},
+   {"code": "36", "name": "Dip. di Ortoflorofrutticoltura"},
+   {"code": "39", "name": "Dip. di Scienze Farmaceutiche"},
+   {"code": "lab_sperimentale", "name": "Laboratorio di Fisica Sperimentale"},
+   {"code": "TEND", "name": "Tendostruttura (Rosalind Franklin)"}
+  ]},
+  {"slug": "siaf", "name": "SIAF", "sedi": [
+   {"code": "108", "name": "SIAF"}
+  ]},
+  {"slug": "torretta", "name": "Torretta", "sedi": [
+   {"code": "6", "name": "Torretta"}
+  ]},
+  {"slug": "ulisse-dini", "name": "Ulisse Dini", "sedi": [
+   {"code": "115", "name": "Ulisse Dini"}
+  ]},
+  {"slug": "villa-ruspoli", "name": "Villa Ruspoli", "sedi": [
+   {"code": "5", "name": "Villa Ruspoli"}
+  ]}
  ],
+ "telegram_place": "morgagni",
  "open": "08:00",
  "close": "20:00",
  "min_free_minutes": 30,
@@ -13,7 +139,11 @@
   "AREA PIANO TERRA Ingresso centrale",
   "Spazio catering PT DX",
   "Spazio catering PT SX",
-  "SPAZIO CATERING"
+  "SPAZIO CATERING",
+  "SPAZIO CATERING esterno"
+ ],
+ "exclude_types": [
+  "17"
  ],
  "page_url": "https://lorenzopampaloni.github.io/BetterKairos/"
 }

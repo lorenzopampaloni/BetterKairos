@@ -3,26 +3,36 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from betterkairos import build
-from betterkairos.build import build_dataset, main, working_days
+from betterkairos.build import build_place, main, working_days
 from betterkairos.kairos import KairosError
 from tests.helpers import load
+from tests.test_kairos import two_sedi
 
+MORGAGNI = {"slug": "morgagni", "name": "Centro Didattico Morgagni",
+            "sedi": [{"code": "96", "name": "1° piano"}]}
+DOWN = {"slug": "giu", "name": "Luogo che non risponde", "sedi": [{"code": "97", "name": "2° piano"}]}
 CFG = {
-    "sedi": [{"code": "96", "name": "1° piano"}, {"code": "97", "name": "2° piano"}],
+    "places": [MORGAGNI, DOWN],
+    "telegram_place": "morgagni",
     "open": "08:00",
     "close": "20:00",
     "min_free_minutes": 30,
     "days_ahead": 6,
     "exclude_rooms": ["SPAZIO CATERING"],
+    "exclude_types": ["17"],
     "page_url": "",
 }
 NOW = datetime(2026, 12, 15, 7, 0, tzinfo=ZoneInfo("Europe/Rome"))
 
 
-def fake_fetch(sede, day):
-    if sede == "96":
+def fake_fetch(sedi, day):
+    if "96" in sedi:
         return load("kairos_96.json")
     raise KairosError("down")
+
+
+def one_day(place, fetch=fake_fetch, cfg=CFG):
+    return build_place(cfg, place, [date(2026, 12, 15)], fetch, NOW)
 
 
 def test_working_days_skip_sunday():
@@ -31,7 +41,7 @@ def test_working_days_skip_sunday():
 
 
 def test_dataset_free_windows():
-    ds = build_dataset(CFG, [date(2026, 12, 15)], fake_fetch, NOW)
+    ds = one_day(MORGAGNI)
     assert ds["generated_at"] == "2026-12-15T07:00:00+01:00"
     assert ds["days"][0]["date"] == "2026-12-15"
     floor = ds["days"][0]["floors"][0]
@@ -45,17 +55,36 @@ def test_dataset_free_windows():
 
 
 def test_rooms_sorted_by_free_time():
-    floor = build_dataset(CFG, [date(2026, 12, 15)], fake_fetch, NOW)["days"][0]["floors"][0]
+    floor = one_day(MORGAGNI)["days"][0]["floors"][0]
     assert [r["code"] for r in floor["rooms"]] == ["505", "491", "488"]
 
 
-def test_failed_floor_is_unavailable_not_free():
-    ds = build_dataset(CFG, [date(2026, 12, 15)], fake_fetch, NOW)
-    assert ds["days"][0]["floors"][1] == {"code": "97", "name": "2° piano", "available": False, "rooms": []}
+def test_place_failure_marks_all_sedi_unavailable():
+    place = {"slug": "x", "name": "X", "sedi": [{"code": "97", "name": "2° piano"}, {"code": "98", "name": "3° piano"}]}
+    assert one_day(place)["days"][0]["floors"] == [
+        {"code": "97", "name": "2° piano", "available": False, "rooms": []},
+        {"code": "98", "name": "3° piano", "available": False, "rooms": []},
+    ]
+
+
+def test_place_has_one_floor_per_sede_with_rooms():
+    place = {"slug": "x", "name": "X", "sedi": [{"code": "93", "name": "Piano terra"}, {"code": "96", "name": "1° piano"}]}
+    floors = one_day(place, lambda sedi, day: two_sedi())["days"][0]["floors"]
+    assert [(f["code"], f["name"], f["available"]) for f in floors] == [("93", "Piano terra", True), ("96", "1° piano", True)]
+    assert [r["code"] for r in floors[0]["rooms"]] == ["900"]
+    assert floors[0]["rooms"][0]["busy"] == [["09:00", "11:00"]]
+
+
+def test_sede_without_rooms_is_left_out():
+    payload = two_sedi()
+    del payload["all_rooms"]["x1"]  # al piano terra resta solo un'area di tipo 17
+    place = {"slug": "x", "name": "X", "sedi": [{"code": "93", "name": "Piano terra"}, {"code": "96", "name": "1° piano"}]}
+    floors = one_day(place, lambda sedi, day: payload)["days"][0]["floors"]
+    assert [f["code"] for f in floors] == ["96"]
 
 
 def test_no_personal_data_in_output():
-    text = json.dumps(build_dataset(CFG, [date(2026, 12, 15)], fake_fetch, NOW), ensure_ascii=False)
+    text = json.dumps(one_day(MORGAGNI), ensure_ascii=False)
     for leak in ("Rossi", "Mario", "@", "CORSO FINTO", "Mail"):
         assert leak not in text
 
@@ -66,7 +95,7 @@ def test_main_keeps_old_file_when_everything_fails(tmp_path, monkeypatch):
     (tmp_path / "data" / "morgagni.json").write_text("OLD", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
 
-    def always_down(sede, day, session, **kwargs):
+    def always_down(sedi, day, session, **kwargs):
         raise KairosError("down")
 
     monkeypatch.setattr(build, "fetch_day", always_down)
@@ -77,21 +106,49 @@ def test_main_keeps_old_file_when_everything_fails(tmp_path, monkeypatch):
 def test_main_writes_file(tmp_path, monkeypatch):
     (tmp_path / "config.json").write_text(json.dumps(CFG), encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(build, "fetch_day", lambda sede, day, session, **kw: fake_fetch(sede, day))
+    monkeypatch.setattr(build, "fetch_day", lambda sedi, day, session, **kw: fake_fetch(sedi, day))
     assert main() == 0
     ds = json.loads((tmp_path / "data" / "morgagni.json").read_text(encoding="utf-8"))
     assert len(ds["days"]) == 6 and ds["days"][0]["floors"][0]["name"] == "1° piano"
 
 
-def _fetch_returning(payload):
-    def fetch(sede, day):
-        return payload
-    return fetch
+def test_main_keeps_previous_file_of_failed_place(tmp_path, monkeypatch):
+    (tmp_path / "config.json").write_text(json.dumps(CFG), encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "giu.json").write_text("OLD", encoding="utf-8")
+    (tmp_path / "data" / "morgagni.json").write_text("OLD", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(build, "fetch_day", lambda sedi, day, session, **kw: fake_fetch(sedi, day))
+    assert main() == 0
+    assert (tmp_path / "data" / "giu.json").read_text(encoding="utf-8") == "OLD"
+    assert (tmp_path / "data" / "morgagni.json").read_text(encoding="utf-8") != "OLD"
+
+
+def test_index_lists_places_in_config_order(tmp_path, monkeypatch):
+    (tmp_path / "config.json").write_text(json.dumps(CFG), encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "giu.json").write_text("OLD", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(build, "fetch_day", lambda sedi, day, session, **kw: fake_fetch(sedi, day))
+    assert main() == 0
+    index = json.loads((tmp_path / "data" / "index.json").read_text(encoding="utf-8"))
+    assert datetime.fromisoformat(index["generated_at"]).tzinfo is not None
+    assert index["places"] == [{"slug": "morgagni", "name": "Centro Didattico Morgagni"},
+                               {"slug": "giu", "name": "Luogo che non risponde"}]
+
+
+def test_place_failing_with_no_previous_file_is_not_in_index(tmp_path, monkeypatch):
+    (tmp_path / "config.json").write_text(json.dumps(CFG), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(build, "fetch_day", lambda sedi, day, session, **kw: fake_fetch(sedi, day))
+    assert main() == 0
+    index = json.loads((tmp_path / "data" / "index.json").read_text(encoding="utf-8"))
+    assert [p["slug"] for p in index["places"]] == ["morgagni"]
+    assert not (tmp_path / "data" / "giu.json").exists()
 
 
 def _only_floor(payload):
-    cfg = dict(CFG, sedi=[{"code": "96", "name": "1° piano"}])
-    return build_dataset(cfg, [date(2026, 12, 15)], _fetch_returning(payload), NOW)["days"][0]["floors"][0]
+    return one_day(MORGAGNI, lambda sedi, day: payload)["days"][0]["floors"][0]
 
 
 def test_missing_events_is_unavailable_not_all_free():
@@ -128,6 +185,6 @@ def test_main_keeps_old_file_when_kairos_answers_empty(tmp_path, monkeypatch):
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "morgagni.json").write_text("OLD", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(build, "fetch_day", lambda sede, day, session, **kw: {"events": [], "all_rooms": {}})
+    monkeypatch.setattr(build, "fetch_day", lambda sedi, day, session, **kw: {"events": [], "all_rooms": {}})
     assert main() == 1
     assert (tmp_path / "data" / "morgagni.json").read_text(encoding="utf-8") == "OLD"
