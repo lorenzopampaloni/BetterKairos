@@ -79,11 +79,16 @@ jobs:
           cp -r data _site/
 
       - uses: actions/configure-pages@v5
+      # Un nome per tentativo: rilanciando una run fallita il pacchetto del
+      # tentativo precedente resta, e due con lo stesso nome bloccano il deploy.
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+          name: github-pages-${{ github.run_attempt }}
       - id: deploy
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
       - name: Messaggio Telegram
         env:
