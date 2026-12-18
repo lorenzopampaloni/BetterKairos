@@ -63,7 +63,8 @@ def test_no_message_on_sunday():
 def test_main_without_secrets_fails(monkeypatch):
     monkeypatch.delenv("TELEGRAM_TOKEN", raising=False)
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
-    monkeypatch.setattr(telegram, "should_send", lambda today: True)
+    # Ora fissa (mar 07:05): con l'orologio vero, dopo le 10 main() esce prima e il test falliva.
+    monkeypatch.setattr(telegram, "rome_now", lambda: NOW.replace(day=15, hour=7, minute=5))
     assert telegram.main() == 1
 
 
